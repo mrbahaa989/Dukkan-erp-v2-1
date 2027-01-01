@@ -134,6 +134,7 @@ export function applySyncSaleEvent(data, event, { pl, books, isOwner, hasPerm, a
     return { status: 'pending_review', reason: 'قيمة الضريبة غير صالحة في عملية المزامنة' };
   const taxMinor = toMinor(rawTax, PIASTER_SCALE);
   let tax = fromMinor(taxMinor);
+  /** @type {boolean | null} */
   let serverIncluded = null;
   if (!trustedPrices && opts.forceAcceptPrice !== true) {
     const expected = computeTotals(items, discount, {
@@ -163,7 +164,9 @@ export function applySyncSaleEvent(data, event, { pl, books, isOwner, hasPerm, a
 
   const lookupParty = (id) => resolveCustomerParty(data, { ...pl, partyId: id || pl.partyId });
   let method = ALLOWED_PAY_METHODS.includes(pl.method) ? pl.method : pl.method === 'mixed' ? 'mixed' : 'cash';
+  /** @type {any} */
   let payments = null;
+  /** @type {any} */
   let partyId = null;
   let creditAmount = 0;
   let paid = total;
@@ -171,7 +174,7 @@ export function applySyncSaleEvent(data, event, { pl, books, isOwner, hasPerm, a
   let customerName = clean(pl.customer || '', 80);
 
   if (Array.isArray(pl.payments) && pl.payments.length > 0) {
-    const split = normalizeSalePayments(pl, total, { lookupParty });
+    const split = /** @type {any} */ (normalizeSalePayments(pl, total, /** @type {any} */ ({ lookupParty })));
     if (split?.error) return { status: 'pending_review', reason: split.error };
     if (split) {
       ({ method, payments, creditAmount, partyId, paid, change } = split);
@@ -220,6 +223,7 @@ export function applySyncSaleEvent(data, event, { pl, books, isOwner, hasPerm, a
   const no = Number(data.settings.nextNo) || 1001;
   data.settings.nextNo = no + 1;
   const requestedWhId = clean(pl.warehouseId || opts.warehouseId || '', 80);
+  /** @type {any} */
   let activeWh = null;
   if (requestedWhId) {
     ensureWarehouses(data, data.settings?.lang);
@@ -241,7 +245,7 @@ export function applySyncSaleEvent(data, event, { pl, books, isOwner, hasPerm, a
     total,
     method,
     ...(payments ? { payments } : {}),
-    ...(activeWh ? { warehouseId: activeWh.id } : {}),
+    ...(activeWh ? { warehouseId: /** @type {any} */ (activeWh).id } : {}),
     paid,
     change,
     creditAmount,
@@ -296,7 +300,7 @@ export function applySyncSaleEvent(data, event, { pl, books, isOwner, hasPerm, a
       delete l._prod;
     }
 
-    if (batchAllocations.length) sale.batches = batchAllocations;
+    if (batchAllocations.length) /** @type {any} */ (sale).batches = batchAllocations;
     data.sales.unshift(sale);
     recordAudit(data, {
       action: 'sync.sale.apply',

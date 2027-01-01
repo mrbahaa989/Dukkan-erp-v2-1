@@ -23,6 +23,7 @@ export function createSaasManager({
   env = process.env,
   maxActive = Number(env.MAX_ACTIVE_TENANTS || 25),
 } = {}) {
+  if (!dataDir) throw new Error('dataDir is required');
   const tenantsRoot = path.resolve(dataDir, 'tenants');
   const registry = createSaasRegistry(dataDir);
   const proofs = createProofStore(dataDir);
@@ -78,7 +79,7 @@ export function createSaasManager({
 
   async function deleteTenantWorkspace(slug) {
     const v = validateSlug(slug);
-    if (!v.ok) return { ok: false, status: 400, error: v.error };
+    if (!v.ok || !v.slug) return { ok: false, status: 400, error: v.error };
     const cleanSlug = v.slug;
     const entry = pool.get(cleanSlug);
     pool.delete(cleanSlug);
@@ -107,7 +108,7 @@ export function createSaasManager({
 
   function tenantDir(slug) {
     const v = validateSlug(slug);
-    if (!v.ok) throw new Error(v.error);
+    if (!v.ok || !v.slug) throw new Error(v.error);
     const resolved = path.resolve(tenantsRoot, v.slug);
     if (!resolved.startsWith(tenantsRoot + path.sep)) {
       throw new Error('Invalid tenant workspace path');
@@ -117,6 +118,7 @@ export function createSaasManager({
 
   async function evictIfNeeded() {
     while (pool.size >= maxActive) {
+      /** @type {string | null} */
       let oldestKey = null;
       let oldestTime = Infinity;
       for (const [k, entry] of pool.entries()) {
@@ -128,10 +130,12 @@ export function createSaasManager({
       if (!oldestKey) break;
       const victim = pool.get(oldestKey);
       pool.delete(oldestKey);
-      try {
-        await victim.app.stop();
-      } catch {
-        /* ignore cleanup error */
+      if (victim) {
+        try {
+          await victim.app.stop();
+        } catch {
+          /* ignore cleanup error */
+        }
       }
     }
   }
@@ -186,12 +190,15 @@ export function createSaasManager({
       plan,
       billingCycle,
     });
-    if (!created.ok) return created;
+    if (!created.ok || !created.tenant) return created;
 
-    const dir = tenantDir(created.tenant.slug);
+    const slugVal = String(created.tenant.slug);
+    const dir = tenantDir(slugVal);
+    /** @type {any} */
     let app = null;
     try {
-      const loaded = await getOrLoadTenantApp(created.tenant.slug);
+      const loaded = await getOrLoadTenantApp(slugVal);
+      if (!loaded) throw new Error('تعذر تحميل مساحة العمل.');
       app = loaded.app;
       const d = app.data;
       d.settings.businessName = created.tenant.businessName;
@@ -206,7 +213,7 @@ export function createSaasManager({
         ensureCommerce(d);
         app.syncDemoBooks();
       }
-      d.meta.saasTenantSlug = created.tenant.slug;
+      d.meta.saasTenantSlug = slugVal;
       d.meta.saasOwnerEmail = created.tenant.ownerEmail;
       // Flush immediately so tenant DB is durable before returning
       app.flush();
@@ -214,19 +221,19 @@ export function createSaasManager({
       const sessionToken = app.issueSession('owner');
       return {
         ok: true,
-        tenant: registry.getPublicTenant(created.tenant.slug),
+        tenant: registry.getPublicTenant(slugVal),
         sessionToken,
       };
     } catch (err) {
       if (app) {
-        pool.delete(created.tenant.slug);
+        pool.delete(slugVal);
         try {
           await app.stop();
         } catch {
           /* ignore */
         }
       }
-      registry.removeTenant(created.tenant.slug);
+      registry.removeTenant(slugVal);
       try {
         fs.rmSync(dir, { recursive: true, force: true });
       } catch {
@@ -391,7 +398,7 @@ export function createSaasManager({
         let savedProof = '';
         if (body.proofDataUrl) {
           const stored = proofs.saveBase64(body.proofDataUrl);
-          if (!stored.ok) return send(res, 400, { error: stored.error });
+          if (!stored.ok || !stored.filename) return send(res, 400, { error: stored.error });
           savedProof = stored.filename;
         }
         const method = ['instapay', 'vodafone_cash', 'bank', 'manual'].includes(String(body.method || ''))
@@ -407,7 +414,7 @@ export function createSaasManager({
           note: String(body.note || ''),
           requestedBy: 'owner',
         });
-        if (!createdReq.ok) {
+        if (!createdReq.ok || !createdReq.request) {
           if (savedProof) proofs.remove(savedProof);
           return send(res, createdReq.status, { error: createdReq.error });
         }
@@ -554,7 +561,7 @@ export function createSaasManager({
     const tenants = registry.listTenants();
     const results = [];
     for (const t of tenants) {
-      if (t.status === 'suspended' || t.status === 'deleted') continue;
+      if (!t || t.status === 'suspended' || t.status === 'deleted') continue;
       const loaded = pool.get(t.slug);
       if (!loaded) continue;
       try {

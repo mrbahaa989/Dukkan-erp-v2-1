@@ -34,6 +34,7 @@ export {
   verifyInstanceTokenHashAsync,
 };
 
+/** @type {any} */
 let DatabaseSync = null;
 {
   const original = process.emitWarning;

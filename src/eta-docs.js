@@ -334,7 +334,7 @@ export function createEtaQueue({ data, save, dayOf, env = process.env, fetchImpl
           sum.unsubmittedTotal = round2(sum.unsubmittedTotal + tot);
         }
       }
-      sum.rows.push({
+      /** @type {any[]} */ (sum.rows).push({
         saleId: sale.id,
         no: sale.no,
         at: sale.at,
@@ -353,6 +353,7 @@ export function createEtaQueue({ data, save, dayOf, env = process.env, fetchImpl
     return sum;
   }
 
+  /** @type {any} */
   let bgTimer = null;
   function startWorker() {
     if (bgTimer) return;

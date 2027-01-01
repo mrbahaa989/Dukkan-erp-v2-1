@@ -26,6 +26,7 @@ export function createRepSales({
 }) {
   // ---- Field Rep Sale (Multi-unit, fixed prices, discount cap, soft credit limit warning) ----
   /** @param {any} data @param {any} opts */
+  /** @param {any} data @param {{ repId: any, payload?: any, books?: any, actor?: string, clientId?: any, isOwner?: boolean, bypassCreditApproval?: boolean }} opts */
   function createRepSale(
     data,
     { repId, payload = {}, books = null, actor = 'rep', clientId = null, isOwner = false, bypassCreditApproval = false }
@@ -139,6 +140,7 @@ export function createRepSales({
     const total = fromMinor(taxIncluded ? netAfterDiscMinor : netAfterDiscMinor + taxMinor);
 
     // Customer check (any active customer allowed; stock strictly deducted from rep custody)
+    /** @type {any} */
     let party = null;
     if (payload.partyId) {
       party = isOwner
@@ -152,17 +154,24 @@ export function createRepSales({
       : payload.method === 'mixed'
         ? 'mixed'
         : 'cash';
+    /** @type {any} */
     let payments = null;
     let creditAmount = 0;
     let paid = total;
     let change = 0;
 
     if (Array.isArray(payload.payments) && payload.payments.length > 0) {
-      const split = normalizeSalePayments(payload, total, {
-        lookupParty: (id) => (data.parties || []).find((x) => x.id === (id || payload.partyId)),
-      });
+      const split = /** @type {any} */ (
+        normalizeSalePayments(
+          payload,
+          total,
+          /** @type {any} */ ({
+            lookupParty: (id) => (data.parties || []).find((x) => x.id === (id || payload.partyId)),
+          })
+        )
+      );
       if (split?.error) throw fail(400, split.error);
-      ({ method, payments, creditAmount, paid, change } = split);
+      if (split) ({ method, payments, creditAmount, paid, change } = split);
       if (creditAmount > 0 && !party) throw fail(400, 'البيع الآجل يتطلب اختيار عميل');
     } else if (method === 'credit') {
       if (!party) throw fail(400, 'البيع الآجل يتطلب اختيار عميل');
@@ -253,6 +262,7 @@ export function createRepSales({
 
     // Active shift & distance check vs registered customer GPS
     const activeShift = getActiveRepShift(data, rep.id);
+    /** @type {number | null} */
     let distanceFromCustomerM = null;
     if (party?.geo && saleGeo) {
       distanceFromCustomerM = haversineMeters(party.geo, saleGeo);
@@ -444,6 +454,7 @@ export function createRepSales({
   }
 
   // ---- Rep Collection (counted in actual cash for commission) ----
+  /** @param {any} data @param {{ repId: any, partyId: any, amount: number, method?: string, note?: string, ref?: string, clientId?: any, books?: any, actor?: string, isOwner?: boolean }} opts */
   function recordRepCollection(
     data,
     {

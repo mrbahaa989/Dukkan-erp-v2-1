@@ -1,6 +1,6 @@
 {
   "name": "dukkan-erp-desktop",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Dukkan ERP Windows desktop installer (Electron + bundled Node 22 SQLite sidecar)",
   "author": "Bahaa Adam",
   "license": "UNLICENSED",

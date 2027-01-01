@@ -10,8 +10,10 @@ export function createFleet({ data, env, save, version, listBackups, read = read
     .replace(/\/+$/, '');
   const token = String(env.FLEET_TOKEN || '').trim();
   const enabled = Boolean(token) && /^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)(:|$))/.test(base);
-  let timer = null,
-    boot = null;
+  /** @type {any} */
+  let timer = null;
+  /** @type {any} */
+  let boot = null;
 
   function report() {
     const lic = licenseState(data, Date.now(), env);

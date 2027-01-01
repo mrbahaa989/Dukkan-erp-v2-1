@@ -17,6 +17,7 @@ export function createRepReturns({
   fail,
   EXPENSE_KINDS,
 }) {
+  /** @param {any} data @param {any} rec @param {any} rep @param {{ books?: any, actor?: string }} [opts] */
   function applyApprovedRepReturn(data, rec, rep, { books = null, actor = 'owner' } = {}) {
     const isDamaged = rec.condition === 'damaged' || rec.condition === 'expired';
     const targetWhId = isDamaged && rep.separateDamaged ? rep.damagedWarehouseId : rep.vanWarehouseId;
@@ -104,6 +105,7 @@ export function createRepReturns({
       const dup = data.repReturns.find((r) => r.clientId === clientId);
       if (dup) return { repReturn: dup, duplicate: true };
     }
+    /** @type {any} */
     let party = null;
     if (partyId) {
       party = isOwner

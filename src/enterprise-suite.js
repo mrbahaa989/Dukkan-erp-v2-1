@@ -632,7 +632,7 @@ export function createEnterpriseSuite({
       const name = clean(b.name, 80);
       const targetUrl = String(b.url || '').trim();
       if (!name || !targetUrl) return send(res, 400, { error: 'الاسم ورابط Webhook مطلوبان.' });
-      let parsedUrl = null;
+      let parsedUrl = /** @type {URL | null} */ (null);
       try {
         parsedUrl = new URL(targetUrl);
       } catch {

@@ -167,7 +167,7 @@ export function createAdminHandlers(ctx) {
       const joinUrl = `${netInfo.primaryUrl}${basePath}/`;
       let qr = '';
       try {
-        qr = qrSvg(joinUrl, { size: 176 });
+        qr = qrSvg(joinUrl, { size: 176 }) || '';
       } catch {
         qr = '';
       }

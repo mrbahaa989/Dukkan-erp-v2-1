@@ -337,6 +337,7 @@ function mountSalesPurchasesRoutes(_app, ctx) {
             }
           }
         }
+        /** @type {any} */
         let party = null;
         if (partyId && due > 0) {
           party = data.parties.find((x) => x.id === partyId);

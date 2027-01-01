@@ -57,7 +57,7 @@ export function createSalesReportsHandler({ data, normDigits, low, report, dayOf
         activeCoupons: (data.coupons || []).filter((x) => x.active !== false).length,
         newLeadsCount: (data.leads || []).filter((x) => x.status === 'new').length,
       };
-      overviewCache = { key: cacheKey, value: payload };
+      overviewCache = /** @type {any} */ ({ key: cacheKey, value: payload });
       return send(res, 200, payload);
     }
 

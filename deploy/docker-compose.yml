@@ -1,4 +1,37 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: dukkan-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${SQL_DB_NAME:-dukkan}
+      POSTGRES_USER: ${SQL_USER:-dukkan}
+      POSTGRES_PASSWORD: ${SQL_PASSWORD:?Set SQL_PASSWORD in deploy/.env.vps}
+    volumes:
+      - dukkan_pgdata:/var/lib/postgresql/data
+    networks:
+      - dukkan-private
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SQL_USER:-dukkan} -d ${SQL_DB_NAME:-dukkan}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: dukkan-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in deploy/.env.vps}"]
+    volumes:
+      - dukkan_redis:/data
+    networks:
+      - dukkan-private
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"${REDIS_PASSWORD}\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   dukkan:
     build:
       context: ..
@@ -11,11 +44,28 @@ services:
       - NODE_ENV=production
       - PORT=3000
       - TRUST_PROXY=true
+      - SQL_HOST=postgres
+      - SQL_PORT=5432
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis:6379/0
+      - DUKKAN_PREFERRED_STORAGE=postgres
     volumes:
       - dukkan_data:/app/data
       - dukkan_backups:/app/backups
     expose:
       - "3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - dukkan-private
+      - dukkan-edge
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
   caddy:
     image: caddy:2-alpine
@@ -31,10 +81,20 @@ services:
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      - dukkan
+      dukkan:
+        condition: service_healthy
+    networks:
+      - dukkan-edge
+
+networks:
+  dukkan-private:
+    internal: true
+  dukkan-edge:
 
 volumes:
   dukkan_data:
   dukkan_backups:
+  dukkan_pgdata:
+  dukkan_redis:
   caddy_data:
   caddy_config:

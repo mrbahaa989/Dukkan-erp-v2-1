@@ -512,8 +512,8 @@ export function createSalesCatalogHandlers(ctx) {
       let couponError = '';
       if (b.couponCode) {
         const chk = evaluateCoupon(data, b.couponCode, Math.max(0, round2(sub - bd)));
-        if (chk.valid) couponDiscount = chk.discount;
-        else couponError = chk.error;
+        if (chk.valid) couponDiscount = Number(chk.discount || 0);
+        else couponError = String(chk.error || '');
       }
       const rp = redeemFor(b.partyId, b.redeemPoints, Math.max(0, round2(sub - bd - couponDiscount)));
       return send(res, 200, {
@@ -547,7 +547,7 @@ export function createSalesCatalogHandlers(ctx) {
             duplicate: true,
           });
         }
-        let undoSale = null;
+        let undoSale = /** @type {(() => void) | null} */ (null);
         const r = sell({ ...b, discount: rawDisc, ...(scopeWh ? { warehouseId: scopeWh } : {}) }, req.actor, {
           onUndo: (fn) => {
             undoSale = fn;

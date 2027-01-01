@@ -233,7 +233,7 @@ export function createEtaHandlers({
       for (const id of ids) {
         const sale = (data.sales || []).find((x) => x.id === id);
         if (!sale) continue;
-        const out = enqueueSale(sale, { format });
+        const out = enqueueSale(sale, /** @type {any} */ ({ format }));
         if (out?.ok) queued += 1;
         else if (out)
           rejected.push({
@@ -288,7 +288,7 @@ export function createEtaHandlers({
         return send(res, 400, { error: 'لا توجد مستندات مجهزة في قائمة الإرسال لهذا النوع.' });
       }
       const envCfg = getEtaEnvConfig(env, data);
-      const out = await processQueue({ format, limit: 20, force: Boolean(b.retryErrors) });
+      const out = await processQueue(/** @type {any} */ ({ format, limit: 20, force: Boolean(b.retryErrors) }));
       const first = out.results[0] || {};
       if (!first.ok) {
         return send(res, 502, {
@@ -341,7 +341,7 @@ export function createEtaHandlers({
           'ملاحظات الخطأ',
         ];
         const lines = [header.map(csvCell).join(',')];
-        for (const r of rec.rows) {
+        for (const r of /** @type {any[]} */ (rec.rows)) {
           lines.push(
             [
               r.no,

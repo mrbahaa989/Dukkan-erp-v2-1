@@ -72,6 +72,7 @@ export function createSessionManager({ data, env, save, flush }) {
     return hit;
   };
   const whoIs = (req) => currentSession(req)?.uid || null;
+  /** @param {string} uid @param {any} [req] */
   const issueSession = (uid, req = null) =>
     createServerSession(data.sessions, uid, {
       ttlDays: uid === 'owner' ? 30 : 14,
@@ -118,6 +119,7 @@ export function createBackupScheduler({ data, dataDir }) {
 }
 
 export function authenticateApiRequest({ req, res, p, method, data, whoIs, actorInfo }) {
+  /** @type {string | null} */
   let who = null;
   const devToken = req.headers['x-sync-device-token'];
   const repDevToken = req.headers['x-rep-device-token'];

@@ -98,6 +98,7 @@ function defaultRegistry() {
 
 export function createSaasRegistry(dataDir) {
   const registryPath = path.join(dataDir, 'saas-registry.json');
+  /** @type {any} */
   let state = null;
 
   function ensureLoaded() {
@@ -549,6 +550,7 @@ export function createSaasRegistry(dataDir) {
       const byPlan = { trial: 0, starter: 0, pro: 0, enterprise: 0 };
 
       for (const t of tenants) {
+        if (!t) continue;
         byPlan[t.plan] = (byPlan[t.plan] || 0) + 1;
         if (t.status === 'suspended' || t.status === 'cancelled') suspended += 1;
         else if (t.inGrace) {

@@ -240,8 +240,8 @@ export function createRepProfile(data, payload = {}, actor = 'owner') {
     vehicle: clean(payload.vehicle, 60),
     userId: clean(payload.userId, 80) || null,
     userName: clean(payload.userName, 60) || name,
-    vanWarehouseId: vanRes.warehouse.id,
-    damagedWarehouseId: dmgRes.warehouse.id,
+    vanWarehouseId: vanRes.warehouse?.id || '',
+    damagedWarehouseId: dmgRes.warehouse?.id || '',
     commissionRate: r2(commissionRate),
     maxDiscountPercent: r2(maxDiscountPercent),
     separateDamaged:
@@ -323,7 +323,7 @@ export function normalizeLineWithUnit(product, rawLine = {}) {
   const qty = Number(rawLine.qty);
   if (!Number.isFinite(qty) || qty <= 0) throw fail(400, `كمية غير صالحة للصنف ${product?.name || ''}`);
   const requestedUnit = clean(rawLine.unit || rawLine.unitName || '', 40);
-  const resolved = resolveUnitQty(product, requestedUnit || null, qty);
+  const resolved = resolveUnitQty(product, /** @type {any} */ (requestedUnit || null), qty);
   const catalogPrice = r2(requestedUnit && resolved.factor !== 1 ? resolved.unitPrice : getEffectivePrice(product));
   return {
     productId: product.id,

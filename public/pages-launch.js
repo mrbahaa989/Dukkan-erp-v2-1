@@ -338,10 +338,12 @@
 
   // ------------------------------------------------------------------ Launch Console: Onboarding Checklist + One-Time License Studio
   P.launch = async function (main) {
-    const [ob, issuer, curLic] = await Promise.all([
+    const [ob, issuer, curLic, commercial, zatcaStatus] = await Promise.all([
       api('/api/onboarding'),
       api('/api/vendor/licenses').catch(() => null),
       api('/api/license'),
+      api('/api/commercial/integrations').catch(() => null),
+      api('/api/commercial/zatca/status').catch(() => null),
     ]);
     const lic = curLic.license;
     const vend = issuer || { publicKey: '', licenses: [] };
@@ -387,6 +389,51 @@
             </div>`)}
         </div>
       </section>
+
+      ${commercial ? H`<section class="card stack" id="commPanel">
+        <div class="row" style="flex-wrap:wrap;gap:12px">
+          <div class="grow">
+            <h2 style="margin:0">جاهزية التكاملات الخارجية (مصر والخليج)</h2>
+            <p class="muted small" style="margin:2px 0 0">الدولة: <b>${commercial.country?.nameAr || commercial.country?.code}</b> · العملة: <b>${commercial.country?.currency}</b> · جاهز: <b class="num">${commercial.readiness?.readyCount || 0}/${commercial.readiness?.totalCount || 9}</b></p>
+          </div>
+          <span class="pill ${commercial.readiness?.criticalMissing ? 'warn' : 'good'}">${commercial.readiness?.criticalMissing ? `نواقص أساسية: ${commercial.readiness.criticalMissing}` : 'الأساسيات مكتملة'}</span>
+        </div>
+        <div class="grid3" style="gap:8px">
+          ${(commercial.readiness?.items || []).map((it) => H`<div class="card stack" style="gap:4px;padding:12px;border-color:${it.status === 'ready' ? 'var(--accent)' : 'var(--line)'}">
+            <div class="row" style="gap:6px;align-items:center">
+              <b class="small grow">${it.label}</b>
+              <span class="pill ${it.status === 'ready' ? 'good' : it.status === 'partial' ? 'warn' : 'off'}">${it.status === 'ready' ? 'جاهز' : it.status === 'partial' ? 'جزئي' : 'غير مضبوط'}</span>
+            </div>
+            <p class="muted small" style="margin:0;line-height:1.45">${it.note || ''}</p>
+            ${Array.isArray(it.missing) && it.missing.length ? H`<div class="mono small muted" style="word-break:break-word">${it.missing.join(', ')}</div>` : ''}
+          </div>`)}
+        </div>
+        <div class="grid2" style="gap:12px">
+          <form id="commEmailTestForm" class="card stack" style="gap:8px;padding:14px">
+            <b class="small">اختبار البريد الرسمي (${commercial.email?.configured ? commercial.email.provider.toUpperCase() : 'غير مضبوط'})</b>
+            <div class="row" style="gap:8px;flex-wrap:wrap">
+              <input name="to" type="email" required placeholder="name@example.com" class="ltr grow" style="min-width:180px">
+              <button class="btn sm soft" type="submit">إرسال رسالة اختبار</button>
+            </div>
+            <div id="commEmailOut" class="small"></div>
+          </form>
+          ${zatcaStatus ? H`<form id="commZatcaForm" class="card stack" style="gap:8px;padding:14px">
+            <div class="row" style="gap:8px;align-items:center">
+              <b class="small grow">إعدادات فاتورة السعودية (ZATCA المرحلة 2)</b>
+              <span class="pill ${zatcaStatus.readiness?.ok ? 'good' : 'off'}">ICV: ${zatcaStatus.chain?.icv || 0}</span>
+            </div>
+            <div class="grid2" style="gap:8px">
+              <label class="field small">الرقم الضريبي (15 رقم)<input name="vatNumber" class="ltr" maxlength="15" value="${zatcaStatus.settings?.vatNumber || ''}" placeholder="3xxxxxxxxxxxxx3"></label>
+              <label class="field small">البيئة<select name="environment"><option value="sandbox" ${zatcaStatus.settings?.environment === 'sandbox' ? 'selected' : ''}>Sandbox</option><option value="simulation" ${zatcaStatus.settings?.environment === 'simulation' ? 'selected' : ''}>Simulation</option><option value="production" ${zatcaStatus.settings?.environment === 'production' ? 'selected' : ''}>Production</option></select></label>
+            </div>
+            <div class="row" style="gap:8px;flex-wrap:wrap">
+              <button class="btn sm primary" type="submit">حفظ إعدادات ZATCA</button>
+              <button class="btn sm" type="button" id="commZatcaRetryBtn">إعادة محاولة الطابور (${(zatcaStatus.counts?.pending || 0) + (zatcaStatus.counts?.retry || 0)})</button>
+            </div>
+            <div id="commZatcaOut" class="small"></div>
+          </form>` : ''}
+        </div>
+      </section>` : ''}
 
       <div class="grid2">
         <section class="card stack">
@@ -445,6 +492,51 @@
     if (openWizBtn) openWizBtn.onclick = () => P.openOnboardingWizard && P.openOnboardingWizard(0);
     const openLblBtn = $('#openLblBtn', main);
     if (openLblBtn) openLblBtn.onclick = () => P.openLabelStudio && P.openLabelStudio();
+
+    const emailForm = $('#commEmailTestForm', main);
+    if (emailForm) {
+      emailForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const out = $('#commEmailOut', main);
+        try {
+          const r = await api('/api/commercial/email/test', { method: 'POST', body: { to: emailForm.to.value } });
+          setHtml(out, H`<span style="color:var(--accent)">تم إرسال رسالة الاختبار عبر ${r.provider} إلى ${r.to} ✓</span>`);
+        } catch (x) {
+          setHtml(out, H`<span style="color:var(--bad,#b91c1c)">${err(x)}</span>`);
+        }
+      };
+    }
+
+    const zatcaForm = $('#commZatcaForm', main);
+    if (zatcaForm) {
+      zatcaForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const out = $('#commZatcaOut', main);
+        try {
+          await api('/api/commercial/zatca/settings', {
+            method: 'PUT',
+            body: { vatNumber: zatcaForm.vatNumber.value, environment: zatcaForm.environment.value },
+          });
+          setHtml(out, H`<span style="color:var(--accent)">تم حفظ إعدادات ZATCA بنجاح ✓</span>`);
+          toast('تم حفظ إعدادات ZATCA ✓');
+        } catch (x) {
+          setHtml(out, H`<span style="color:var(--bad,#b91c1c)">${err(x)}</span>`);
+        }
+      };
+    }
+
+    const zatcaRetryBtn = $('#commZatcaRetryBtn', main);
+    if (zatcaRetryBtn) {
+      zatcaRetryBtn.onclick = async () => {
+        const out = $('#commZatcaOut', main);
+        try {
+          const r = await api('/api/commercial/zatca/queue/retry', { method: 'POST', body: {} });
+          setHtml(out, H`<span style="color:var(--accent)">تمت معالجة ${r.processed} فاتورة (نجح: ${r.succeeded} · فشل: ${r.failed})</span>`);
+        } catch (x) {
+          setHtml(out, H`<span style="color:var(--bad,#b91c1c)">${err(x)}</span>`);
+        }
+      };
+    }
 
     // Only the vendor's own install shows license issuing; customers' shops do not have it.
     if (!issuer) {

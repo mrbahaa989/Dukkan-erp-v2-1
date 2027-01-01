@@ -68,7 +68,7 @@ export function parseOrderText(text, products) {
     const words = [];
     for (const t of tokens(seg)) {
       if (/^\d+(\.\d+)?$/.test(t)) {
-        if (qty === null) qty = Number(t);
+        if (qty === null) qty = /** @type {any} */ (Number(t));
         else words.push(t);
         continue;
       }

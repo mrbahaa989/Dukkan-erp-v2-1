@@ -293,9 +293,9 @@ export function createAuthRoutesHandler({
       recordAudit(data, {
         action: 'sync.device.pair_code_claimed',
         entity: 'syncDevice',
-        entityId: claimed.device.id,
-        actor: claimed.device.label || 'device',
-        after: { role: claimed.device.role, warehouseId: claimed.device.warehouseId || null },
+        entityId: claimed.device?.id || '',
+        actor: claimed.device?.label || 'device',
+        after: { role: claimed.device?.role, warehouseId: claimed.device?.warehouseId || null },
       });
       flush();
       send(res, 200, claimed);

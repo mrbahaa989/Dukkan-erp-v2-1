@@ -138,6 +138,7 @@ export function tryServePublicStatic(res, p) {
 }
 
 export function createPublicCatalogHandler({ data, env, catalogIndex }) {
+  /** @type {{ key: string, etag: string, raw: Buffer, gz: Buffer | null } | null} */
   let cache = null;
   return function handlePublicCatalog(req, res, method) {
     const paymobEnabled = getPaymobConfig(env).configured;
@@ -204,8 +205,8 @@ export function createPublicCatalogHandler({ data, env, catalogIndex }) {
       return;
     }
     const useGz = Boolean(cache.gz && /\bgzip\b/i.test(String(req.headers['accept-encoding'] || '')));
-    const buf = useGz ? cache.gz : cache.raw;
-    if (useGz) headers['content-encoding'] = 'gzip';
+    const buf = useGz && cache.gz ? cache.gz : cache.raw;
+    if (useGz && cache.gz) headers['content-encoding'] = 'gzip';
     headers['content-length'] = String(buf.length);
     res.writeHead(200, headers);
     res.end(method === 'HEAD' ? undefined : buf);

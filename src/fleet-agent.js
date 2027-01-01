@@ -61,7 +61,9 @@ export function createFleetAgent({
   let pendingAcks = [];
   let latencySum = 0;
   let latencyCount = 0;
+  /** @type {any} */
   let timer = null;
+  /** @type {any} */
   let bootTimer = null;
   let running = false;
 

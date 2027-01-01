@@ -26,7 +26,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - Added `format:all` and `test:coverage` scripts in `package.json`, included `test/hardening-upgrades.test.js` in `test:hardening`, switched CI `verify` to `npm run test:coverage`, and added a `postgres-smoke` job with `postgres:16-alpine` in `.github/workflows/ci.yml`.
   - Documented optional `PIN_LOOKUP_SECRET`, `DUKKAN_PREFERRED_STORAGE`, `FIREBASE_*`, `DEFAULT_COUNTRY`, `ZATCA_*`, `MOYASAR_*`, `TAP_*`, `EMAIL_FROM`, `RESEND_API_KEY`, and `POSTMARK_SERVER_TOKEN` in `.env.example`.
 
+- **Commercial routes, webhooks & VPS production stack**:
+  - Added `src/commercial-routes.js` (`GET /api/commercial/integrations`, `POST /api/commercial/email/test`, `GET /api/commercial/zatca/status`, `PUT /api/commercial/zatca/settings`, `POST /api/commercial/zatca/invoices/:saleId/prepare`, `POST /api/commercial/zatca/queue/retry`) and surfaced a `safeHtml`-rendered integration readiness, email test, and ZATCA settings panel on `#launch`.
+  - Wired timing-safe HMAC-verified `POST /api/saas/webhooks/moyasar` (with idempotency, currency/amount validation, and optional Resend confirmation receipt), `POST /api/saas/webhooks/tap` guard, `POST /api/saas/admin/integrations/email-test`, and `moyasarConfigured` / `tapConfigured` / `emailConfigured` flags in `/api/saas/admin/overview`.
+  - Added zero-dependency RESP2 Redis limiter adapter (`src/redis-limiter.js`), transactional PostgreSQL SaaS write helpers (`src/db/repository-writes.ts`), and exposed `storageMode` & `redis` status in `/health/ready`.
+  - Upgraded `deploy/docker-compose.yml` with private-networked PostgreSQL 16 + Redis 7 + healthchecks behind Caddy TLS, and added `docker-compose.full-stack.production.yml` and `Caddyfile.full-stack` (activating the previously skipped production stack test).
+  - Decoupled `src/lib/firebase-admin.ts` from static `firebase-applet-config.json` imports in favor of env-first initialization (`FIREBASE_PROJECT_ID` / `GOOGLE_CLOUD_PROJECT`).
+  - Added `test/commercial-integrations.test.js` covering commercial HTTP routes, ZATCA idempotency/retry, unconfigured `503` responses, Moyasar/Tap HMAC webhooks, and mock RESP2 Redis operations.
+
 ### Changed
+- **Unified version bumped to `2.1.0`**: Updated `package.json`, `desktop/package.json`, `public/sw.js` (`dukkan-shell-v2.1.0-r1`), and `test/hardening-qa.test.js`.
+- **100% strict TypeScript backend coverage**: Expanded `tsconfig.strict.json` to cover all **112 / 112** backend `src/*.js` modules cleanly.
 - **Security & performance hardening**:
   - Switched HQ instance heartbeat verification (`src/hq-store-schema.js`, `src/hq-store.js`, `src/hq-routes.js`) and encrypted backup create/verify routes (`src/secrets-vault.js`, `src/enterprise-suite.js`) to non-blocking async `scrypt` while keeping sync helpers for compatibility.
   - Added keyed HMAC-SHA256 PIN fingerprinting (`ensurePinLookupKey`, `pinFingerprint` in `src/auth.js`) for O(1) PIN uniqueness checks in `src/routes-admin.js` with lazy `pinFp` / `staffPinFp` backfill while retaining `scrypt` for authentication.

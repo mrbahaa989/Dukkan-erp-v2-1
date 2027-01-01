@@ -229,6 +229,10 @@ export function createRepAnalytics({
     };
   }
 
+  /**
+   * @param {any} data
+   * @param {{ repId: any, actualCash?: number, stockCounts?: any[], returnMode?: string, returnDamaged?: boolean, payCommissionNow?: boolean, writeOffShortage?: boolean, note?: string, approveVariance?: boolean, books?: any, actor?: string }} input
+   */
   function closeRepSettlement(
     data,
     {

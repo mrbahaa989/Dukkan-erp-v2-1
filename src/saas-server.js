@@ -48,7 +48,9 @@ function isPotentialSaasRequest(req, env) {
  */
 export function createSaasServer({ dataDir, env = process.env, setupToken = env.SETUP_TOKEN || '' } = {}) {
   const rootApp = env.SAAS_MODE === 'true' ? null : createApp({ dataDir, env, setupToken });
+  /** @type {any} */
   let manager = null;
+  /** @type {any} */
   let handleSaas = null;
 
   const ensureSaas = () => {

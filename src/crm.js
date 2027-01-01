@@ -66,7 +66,7 @@ export function createCrm(ctx) {
           id: crypto.randomUUID(),
           partyId: d.partyId,
           kind: 'note',
-          text: `فرصة «${d.title}»: ${STAGES.find((s) => s[0] === stage)[1]}${d.lostReason ? ' (' + d.lostReason + ')' : ''}`,
+          text: `فرصة «${d.title}»: ${STAGES.find((s) => s[0] === stage)?.[1] || stage}${d.lostReason ? ' (' + d.lostReason + ')' : ''}`,
           at: d.updatedAt,
           by,
           done: true,

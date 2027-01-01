@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dukkan-shell-v2.0.0-r1';
+const CACHE_NAME = 'dukkan-shell-v2.1.0-r1';
 const APP_SHELL = [
   '/',
   '/index.html',

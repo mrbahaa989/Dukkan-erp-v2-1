@@ -188,9 +188,8 @@ export function createRepsOwnerHandler({
         .split(',')[0]
         .trim();
       // A permanent internet address wins: reps outside the shop cannot reach a LAN or localhost one.
-      const publicUrl = /^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(env.PUBLIC_URL || '')
-        ? env.PUBLIC_URL.replace(/\/$/, '')
-        : '';
+      const rawPubUrl = String(env.PUBLIC_URL || '');
+      const publicUrl = /^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(rawPubUrl) ? rawPubUrl.replace(/\/$/, '') : '';
       let baseUrl = publicUrl || b.baseUrl || (host ? `${proto}://${host}` : '');
       // The owner may browse on the server itself (127.0.0.1): phones need the network address.
       try {
@@ -208,7 +207,8 @@ export function createRepsOwnerHandler({
         baseUrl,
       });
       save();
-      const hasApk = Boolean(env.REP_APK_FILE) && fs.existsSync(env.REP_APK_FILE);
+      const repApkFile = String(env.REP_APK_FILE || '');
+      const hasApk = Boolean(repApkFile) && fs.existsSync(repApkFile);
       const appUrl =
         hasApk && publicUrl ? `${publicUrl}/downloads/dukkan-rep.apk` : getRepAppRelease(env).downloadUrl || '';
       return send(res, 200, { ...out, publicUrl, appUrl });

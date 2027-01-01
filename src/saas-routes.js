@@ -10,6 +10,8 @@ import { dispatchDueReminders } from './saas-reminders.js';
 import { isSafePublicUrl } from './net-safety.js';
 import { createHqHandlers } from './hq-routes.js';
 import { checkIntegrationsReadiness } from './integrations-readiness.js';
+import { getMoyasarConfig, getTapConfig, verifyMoyasarWebhook, verifyTapWebhook } from './payment-gateway.js';
+import { getEmailConfig, buildTransactionalEmailHtml, sendTransactionalEmail } from './email-notifier.js';
 import { resolvePublicHtmlPath } from './app-static.js';
 
 const ADMIN_COOKIE = 'dukkan_saas_admin';
@@ -124,7 +126,7 @@ export function createSaasRouter({ manager, pubDir, env = process.env }) {
         billingCycle: url.searchParams.get('cycle') || 'monthly',
         branches: Number(url.searchParams.get('branches') || 1),
         reps: Number(url.searchParams.get('reps') || 0),
-        addons: addonsParam,
+        addons: /** @type {any} */ (addonsParam),
         includeSetup: url.searchParams.get('setup') !== '0',
       });
       send(res, 200, { quote });
@@ -260,6 +262,143 @@ export function createSaasRouter({ manager, pubDir, env = process.env }) {
       return true;
     }
 
+    // Moyasar webhook (Saudi Arabia — Mada / Apple Pay / Cards; HMAC-SHA256 verified)
+    if (p === '/api/saas/webhooks/moyasar' && method === 'POST') {
+      const cfg = getMoyasarConfig(env);
+      if (!cfg.webhookSecretConfigured) {
+        send(res, 503, { error: 'Moyasar webhook secret is not configured.' });
+        return true;
+      }
+      const chunks = [];
+      let size = 0;
+      for await (const ch of req) {
+        size += ch.length;
+        if (size > 256 * 1024) {
+          send(res, 413, { error: 'Payload too large' });
+          return true;
+        }
+        chunks.push(ch);
+      }
+      const rawBuf = Buffer.concat(chunks);
+      const sig = String(req.headers['x-moyasar-signature'] || req.headers['x-webhook-signature'] || '').trim();
+      if (!verifyMoyasarWebhook(rawBuf, sig, env)) {
+        send(res, 401, { error: 'Invalid Moyasar webhook signature' });
+        return true;
+      }
+      let payload = {};
+      try {
+        payload = JSON.parse(rawBuf.toString('utf8') || '{}');
+      } catch {
+        send(res, 400, { error: 'Invalid JSON' });
+        return true;
+      }
+      const evtData = payload && typeof payload.data === 'object' && payload.data ? payload.data : payload;
+      const orderRef = String(
+        evtData?.metadata?.orderRef || evtData?.metadata?.paymentId || evtData?.reference || payload?.reference || ''
+      ).trim();
+      if (!orderRef) {
+        send(res, 400, { error: 'Missing orderRef metadata' });
+        return true;
+      }
+      const rawStatus = String(evtData?.status || payload?.type || '').toLowerCase();
+      const isSuccess = rawStatus === 'paid' || rawStatus === 'payment_paid' || rawStatus === 'captured';
+      const existing = registry.getPayment(orderRef);
+      if (isSuccess && existing && existing.status !== 'paid') {
+        const expectedMinor = Number(existing.amountCents);
+        const receivedMinor = Number(evtData?.amount);
+        const receivedCurrency = String(evtData?.currency || '').toUpperCase();
+        if (existing.currency && receivedCurrency && receivedCurrency !== String(existing.currency).toUpperCase()) {
+          send(res, 400, { error: 'Currency mismatch', code: 'currency_mismatch' });
+          return true;
+        }
+        if (Number.isFinite(expectedMinor) && Number.isFinite(receivedMinor) && receivedMinor !== expectedMinor) {
+          send(res, 400, { error: 'Amount mismatch', code: 'amount_mismatch' });
+          return true;
+        }
+      }
+      const normalized = isSuccess ? 'paid' : rawStatus.includes('fail') ? 'failed' : 'pending';
+      const out = registry.markPaymentResult(orderRef, {
+        success: isSuccess,
+        providerTxnId: evtData?.id || null,
+        rawStatus: normalized,
+      });
+      if (!out.ok) {
+        send(res, out.status || 404, { error: out.error });
+        return true;
+      }
+      if (isSuccess && !out.idempotent && getEmailConfig(env).configured && out.payment?.tenantSlug) {
+        const tenant = registry.getTenant?.(out.payment.tenantSlug);
+        if (tenant?.ownerEmail) {
+          const html = buildTransactionalEmailHtml({
+            title: 'تم تأكيد دفع اشتراكك في Dukkan ERP',
+            bodyLines: [
+              `المتجر: ${tenant.businessName || tenant.slug}`,
+              `الباقة: ${out.payment.plan || ''}`,
+              `مرجع العملية: ${evtData?.id || orderRef}`,
+            ],
+            footerNote: 'شكرًا لاشتراكك في Dukkan ERP.',
+          });
+          sendTransactionalEmail({
+            to: tenant.ownerEmail,
+            subject: 'تأكيد اشتراك Dukkan ERP',
+            html,
+            env,
+          }).catch(() => {});
+        }
+      }
+      send(res, 200, { ok: true, idempotent: Boolean(out.idempotent), status: out.payment.status });
+      return true;
+    }
+
+    // Tap Payments webhook guard (reserved for GCC expansion after Moyasar launch)
+    if (p === '/api/saas/webhooks/tap' && method === 'POST') {
+      const cfg = getTapConfig(env);
+      if (!cfg.webhookSecretConfigured) {
+        send(res, 503, { error: 'Tap Payments webhook is not configured yet.' });
+        return true;
+      }
+      const chunks = [];
+      let size = 0;
+      for await (const ch of req) {
+        size += ch.length;
+        if (size > 256 * 1024) {
+          send(res, 413, { error: 'Payload too large' });
+          return true;
+        }
+        chunks.push(ch);
+      }
+      const rawBuf = Buffer.concat(chunks);
+      const sig = String(req.headers['hashstring'] || req.headers['x-tap-signature'] || '').trim();
+      if (!verifyTapWebhook(rawBuf, sig, env)) {
+        send(res, 401, { error: 'Invalid Tap webhook signature' });
+        return true;
+      }
+      let payload = {};
+      try {
+        payload = JSON.parse(rawBuf.toString('utf8') || '{}');
+      } catch {
+        send(res, 400, { error: 'Invalid JSON' });
+        return true;
+      }
+      const orderRef = String(payload?.reference?.order || payload?.metadata?.orderRef || '').trim();
+      if (!orderRef) {
+        send(res, 400, { error: 'Missing orderRef' });
+        return true;
+      }
+      const isSuccess = String(payload?.status || '').toUpperCase() === 'CAPTURED';
+      const out = registry.markPaymentResult(orderRef, {
+        success: isSuccess,
+        providerTxnId: payload?.id || null,
+        rawStatus: String(payload?.status || '').toLowerCase(),
+      });
+      if (!out.ok) {
+        send(res, out.status || 404, { error: out.error });
+        return true;
+      }
+      send(res, 200, { ok: true, idempotent: Boolean(out.idempotent), status: out.payment.status });
+      return true;
+    }
+
     // ---- Super-Admin auth ----
     if (p === '/api/saas/admin/session' && method === 'GET') {
       const configured = Boolean(envAdminKey());
@@ -380,6 +519,9 @@ export function createSaasRouter({ manager, pubDir, env = process.env }) {
           payments: registry.listPayments(50),
           paymentSettings: registry.getPaymentSettings(),
           paymobConfigured: getPaymobConfig(env).configured,
+          moyasarConfigured: getMoyasarConfig(env).configured,
+          tapConfigured: getTapConfig(env).configured,
+          emailConfigured: getEmailConfig(env).configured,
           integrations: checkIntegrationsReadiness(env),
           reminderWebhookConfigured: Boolean(
             reminderWebhookUrl &&
@@ -403,6 +545,26 @@ export function createSaasRouter({ manager, pubDir, env = process.env }) {
       if (p === '/api/saas/admin/reminders/run' && method === 'POST') {
         const result = await dispatchDueReminders({ registry, env });
         send(res, 200, { ok: true, ...result });
+        return true;
+      }
+      if (p === '/api/saas/admin/integrations/email-test' && method === 'POST') {
+        const body = await readJson(req);
+        const to = String(body.to || '').trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+          send(res, 400, { error: 'أدخل بريدًا إلكترونيًا صالحًا للاختبار.' });
+          return true;
+        }
+        const cfg = getEmailConfig(env);
+        if (!cfg.configured) {
+          send(res, 503, { ok: false, code: 'unconfigured', missing: cfg.missing });
+          return true;
+        }
+        const html = buildTransactionalEmailHtml({
+          title: 'اختبار بريد منصة Dukkan ERP SaaS',
+          bodyLines: [`المزوّد: ${cfg.provider.toUpperCase()}`, `الوقت: ${new Date().toISOString()}`],
+        });
+        const out = await sendTransactionalEmail({ to, subject: 'اختبار البريد — Dukkan ERP SaaS', html, env });
+        send(res, out.ok ? 200 : 502, { ...out, to });
         return true;
       }
       if (p === '/api/saas/admin/backups/sweep' && method === 'POST') {

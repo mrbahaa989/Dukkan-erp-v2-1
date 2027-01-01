@@ -65,6 +65,9 @@ export function createProofStore(dataDir) {
       fs.mkdirSync(rootDir, { recursive: true });
       const filename = `${crypto.randomUUID()}.${detected.ext}`;
       const target = safePath(filename);
+      if (!target) {
+        return { ok: false, error: 'مسار حفظ الإيصال غير صالح.' };
+      }
       fs.writeFileSync(target.resolved, buf, { mode: 0o600 });
       return { ok: true, filename: target.filename, mime: detected.mime, size: buf.length };
     },

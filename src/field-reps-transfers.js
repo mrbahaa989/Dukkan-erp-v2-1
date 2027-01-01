@@ -89,7 +89,7 @@ export function createRepTransfers({
 
     const overrideMap = new Map();
     if (Array.isArray(approvedItems)) {
-      for (const ov of approvedItems) {
+      for (const ov of /** @type {any[]} */ (approvedItems)) {
         if (ov && ov.productId) overrideMap.set(ov.productId, Number(ov.qty));
       }
     }

@@ -47,6 +47,8 @@ import { defaultData, passwordProblem, clean, normDigits } from './app-bootstrap
 import { tryServePublicStatic, createPublicCatalogHandler } from './app-static.js';
 import { getCommercialCatalog } from './country-compliance.js';
 import { listPaymentGatewaysForCountry } from './payment-gateway.js';
+import { createCommercialHandlers } from './commercial-routes.js';
+import { resolveLimiterCapabilities } from './redis-limiter.js';
 import { createWebhookHandler } from './app-webhooks.js';
 import { createAuthRoutesHandler } from './app-auth-routes.js';
 import {
@@ -68,6 +70,7 @@ export function createApp({
   env = process.env,
   fetchImpl = globalThis.fetch,
 } = {}) {
+  if (!dataDir) throw new Error('dataDir is required');
   fs.mkdirSync(dataDir, { recursive: true });
   const logger = createLogger({ service: 'dukkan-erp' });
   const allowLocalWebhook = env.ALLOW_LOCAL_WEBHOOK === '1' || env.ALLOW_LOCAL_WEBHOOK === 'true';
@@ -272,9 +275,18 @@ export function createApp({
       fs.existsSync(backupDirPath()) ? fs.readdirSync(backupDirPath()).filter((f) => f.endsWith('.json')) : [],
   });
   const handleEta = createEtaHandlers({ data, send, readJson, save, dayOf, recordAudit, env, fetchImpl });
+  const handleCommercial = createCommercialHandlers({ data, env, fetchImpl, save, recordAudit });
   const handlePg = createPgHandlers({ data, send, env });
   const handleOperations = createOperationsHandlers({ data, clean, normDigits, save, books, notify });
-  const handleReps = createRepsHandlers({ data, clean, normDigits, save, books, env, revokeUserSessions });
+  const handleReps = createRepsHandlers({
+    data,
+    clean,
+    normDigits,
+    save,
+    books,
+    env,
+    revokeUserSessions: /** @type {any} */ (revokeUserSessions),
+  });
 
   const notifyTimer = setInterval(
     () => notify.tick().catch((e) => console.error('notify tick failed', e.message)),
@@ -284,6 +296,7 @@ export function createApp({
   const notifyBoot = setTimeout(() => notify.tick().catch(() => {}), 20000);
   notifyBoot.unref();
 
+  /** @type {any} */
   let enterpriseSuite = null;
   const commandCenter = createCommandCenter({
     data,
@@ -409,11 +422,14 @@ export function createApp({
         }
       }
       const ready = Boolean(store) && pgOk;
+      const limiterCap = resolveLimiterCapabilities(env);
       return send(res, ready ? 200 : 503, {
         ok: ready,
         version: VERSION,
         storage: store.kind,
+        storageMode: pgConfigured && String(env.SAAS_MODE || '') === 'true' ? 'postgres' : 'sqlite',
         postgres: pgConfigured ? { configured: true, ok: pgOk, latencyMs: pgLatencyMs } : { configured: false },
+        redis: { configured: limiterCap.redisConfigured, backend: limiterCap.backend, tls: limiterCap.redisTls },
       });
     }
     if (p === '/downloads/dukkan-rep.apk' && method === 'GET') {
@@ -535,6 +551,7 @@ export function createApp({
       if ((await growthSuite.handleAuthed(req, res, url, p, method, who)) !== false) return;
       if ((await commerce.handleAuthed(req, res, url, p, method, who)) !== false) return;
       if ((await launch.handleAuthed(req, res, url, p, method, who)) !== false) return;
+      if ((await handleCommercial(req, res, url, p, method, who)) !== false) return;
       if ((await handleEta(req, res, url, p, method, who)) !== false) return;
       if ((await handlePg(req, res, url, p, method, who)) !== false) return;
       if ((await handleAdmin(req, res, url, p, method, who)) !== false) return;

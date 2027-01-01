@@ -20,7 +20,8 @@ export function computeDueReminder(tenant, now = Date.now()) {
     };
   }
   if (sub.inGrace) {
-    const key = sub.graceDaysLeft <= 2 ? `grace_final:${sub.graceEndsAt}` : `grace_start:${sub.graceEndsAt}`;
+    const key =
+      Number(sub.graceDaysLeft ?? 0) <= 2 ? `grace_final:${sub.graceEndsAt}` : `grace_start:${sub.graceEndsAt}`;
     return {
       key,
       severity: 'critical',

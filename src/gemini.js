@@ -35,7 +35,7 @@ export async function askGemini({ question, snap, env = process.env }) {
   if (!ai) {
     throw Object.assign(new Error('GEMINI_API_KEY is not configured on the server'), { status: 503, code: 'no_key' });
   }
-  const interaction = await ai.interactions.create({
+  const interaction = await /** @type {any} */ (ai).interactions.create({
     model: 'gemini-helium',
     store: false,
     system_instruction: [

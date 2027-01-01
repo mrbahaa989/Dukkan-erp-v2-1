@@ -177,10 +177,11 @@ export function createProductCsvHandlers({ data, clean, normDigits, move, books,
     const text = (await readBody(req, 5 * 1024 * 1024)).toString('utf8');
     const out = parseProductCsvPreview(text);
     if (out.error) return send(res, 400, { error: out.error });
+    const safeRows = out.rows || [];
     return send(res, 200, {
       summary: out.summary,
-      rows: out.rows.slice(0, 200).map(({ raw: _raw, existingId: _eid, ...pub }) => pub),
-      truncated: out.rows.length > 200,
+      rows: safeRows.slice(0, 200).map(({ raw: _raw, existingId: _eid, ...pub }) => pub),
+      truncated: safeRows.length > 200,
     });
   }
 
@@ -192,7 +193,7 @@ export function createProductCsvHandlers({ data, clean, normDigits, move, books,
     let created = 0;
     let updated = 0;
     let skipped = 0;
-    for (const row of out.rows) {
+    for (const row of out.rows || []) {
       if (!row.valid) {
         skipped++;
         continue;

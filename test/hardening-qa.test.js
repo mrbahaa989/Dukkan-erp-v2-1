@@ -51,13 +51,13 @@ test('bundled dist/public assets cut script requests, carry immutable cache + gz
       assert.equal(r.status, 200, `Bundled SW APP_SHELL entry ${file} must return 200`);
     }
 
-    // Verify package.json & desktop/package.json share unified v2.0.0 version.
+    // Verify package.json & desktop/package.json share unified v2.1.0 version.
     const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'));
     const desktopPkg = JSON.parse(fs.readFileSync(path.resolve('desktop/package.json'), 'utf8'));
-    assert.equal(pkg.version, '2.0.0');
-    assert.equal(desktopPkg.version, '2.0.0');
-    assert.equal(manifest.version, '2.0.0');
-    assert.ok(manifest.swCacheName.startsWith('dukkan-shell-v2.0.0-'));
+    assert.equal(pkg.version, '2.1.0');
+    assert.equal(desktopPkg.version, '2.1.0');
+    assert.equal(manifest.version, '2.1.0');
+    assert.ok(manifest.swCacheName.startsWith('dukkan-shell-v2.1.0-'));
 
     // Verify all standalone HTML pages serve hashed /dist-assets/ with zero 404s.
     const standaloneRoutes = [

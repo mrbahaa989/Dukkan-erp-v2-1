@@ -213,6 +213,10 @@ export function createRepCustomers({ ensureFieldReps, getRepById, clean, normPho
     return { party };
   }
 
+  /**
+   * @param {any} data
+   * @param {{ repId: any, partyId: any, outcome?: string, reason?: string, note?: string, geo?: any, checkInAt?: any, checkOutAt?: any, saleId?: any, clientId?: any, actor?: string }} input
+   */
   function recordRepVisit(
     data,
     {

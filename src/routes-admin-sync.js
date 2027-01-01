@@ -53,13 +53,13 @@ export function createAdminSyncHandlers({ data, env, save, books }) {
         recordAudit(data, {
           action: 'sync.device.pair',
           entity: 'syncDevice',
-          entityId: created.device.id,
+          entityId: created.device?.id || '',
           actor: req.actor || 'owner',
           after: {
-            label: created.device.label,
+            label: created.device?.label,
             role,
-            warehouseId: created.device.warehouseId || null,
-            perms: created.device.perms,
+            warehouseId: created.device?.warehouseId || null,
+            perms: created.device?.perms,
           },
         });
         save();
@@ -86,7 +86,7 @@ export function createAdminSyncHandlers({ data, env, save, books }) {
         const pairingUrl = `${netInfo.primaryUrl}${basePath}/?pair=${created.code}#cloud`;
         let qr = '';
         try {
-          qr = qrSvg(pairingUrl, { size: 176 });
+          qr = qrSvg(pairingUrl, { size: 176 }) || '';
         } catch {
           qr = '';
         }
